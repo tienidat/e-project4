@@ -1,0 +1,153 @@
+-- ============================================
+-- TechShop E-commerce Database Schema
+-- MySQL / MariaDB
+-- ============================================
+
+-- Create Database
+CREATE DATABASE IF NOT EXISTS techshop_db;
+USE techshop_db;
+
+-- ============================================
+-- ROLE Table
+-- ============================================
+CREATE TABLE role (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(20) NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO role (name) VALUES ('USER'), ('ADMIN');
+
+-- ============================================
+-- USER Table
+-- ============================================
+CREATE TABLE user (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    phone VARCHAR(20),
+    address VARCHAR(255),
+    role_id BIGINT NOT NULL DEFAULT 1,
+    is_locked BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (role_id) REFERENCES role(id)
+);
+
+CREATE INDEX idx_user_email ON user(email);
+CREATE INDEX idx_user_role ON user(role_id);
+
+-- ============================================
+-- CATEGORY Table
+-- ============================================
+CREATE TABLE category (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    slug VARCHAR(100) NOT NULL UNIQUE,
+    icon VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+INSERT INTO category (name, slug, icon) VALUES 
+('Điện thoại', 'phone', 'Smartphone'),
+('Laptop', 'laptop', 'Laptop');
+
+-- ============================================
+-- PRODUCT Table
+-- ============================================
+CREATE TABLE product (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    price DECIMAL(15, 2) NOT NULL,
+    original_price DECIMAL(15, 2),
+    image VARCHAR(500),
+    images TEXT,
+    category_id BIGINT NOT NULL,
+    brand VARCHAR(100) NOT NULL,
+    specs JSON,
+    description TEXT,
+    rating DECIMAL(2, 1) DEFAULT 0,
+    review_count INT DEFAULT 0,
+    sold INT DEFAULT 0,
+    in_stock INT DEFAULT 0,
+    is_new BOOLEAN DEFAULT TRUE,
+    is_best_seller BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (category_id) REFERENCES category(id)
+);
+
+CREATE INDEX idx_product_category ON product(category_id);
+CREATE INDEX idx_product_brand ON product(brand);
+CREATE INDEX idx_product_created ON product(created_at);
+
+-- ============================================
+-- ORDERS Table (đặt tên orders vì order là keyword)
+-- ============================================
+CREATE TABLE orders (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_code VARCHAR(50) NOT NULL UNIQUE,
+    user_id BIGINT NOT NULL,
+    shipping_name VARCHAR(100) NOT NULL,
+    shipping_phone VARCHAR(20) NOT NULL,
+    shipping_email VARCHAR(100) NOT NULL,
+    shipping_address VARCHAR(255) NOT NULL,
+    shipping_note TEXT,
+    total_amount DECIMAL(15, 2) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+    payment_method VARCHAR(50) NOT NULL DEFAULT 'cod',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES user(id)
+);
+
+CREATE INDEX idx_orders_user ON orders(user_id);
+CREATE INDEX idx_orders_status ON orders(status);
+CREATE INDEX idx_orders_created ON orders(created_at);
+
+-- ============================================
+-- ORDER_DETAIL Table
+-- ============================================
+CREATE TABLE order_detail (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    quantity INT NOT NULL,
+    price DECIMAL(15, 2) NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    FOREIGN KEY (product_id) REFERENCES product(id)
+);
+
+CREATE INDEX idx_order_detail_order ON order_detail(order_id);
+
+-- ============================================
+-- REVIEW Table
+-- ============================================
+CREATE TABLE review (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    rating INT NOT NULL CHECK (rating >= 1 AND rating <= 5),
+    comment TEXT NOT NULL,
+    is_approved BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES user(id),
+    FOREIGN KEY (product_id) REFERENCES product(id)
+);
+
+CREATE INDEX idx_review_product ON review(product_id);
+CREATE INDEX idx_review_user ON review(user_id);
+CREATE INDEX idx_review_approved ON review(is_approved);
+
+-- ============================================
+-- Sample Data (Password: admin123, user123)
+-- BCrypt hash for 'admin123': $2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy
+-- BCrypt hash for '123456': $2a$10$EblZqNptH1Y0.SFjXxKbzeZKPQz8pLPQj8xKPQz8pLPQz8pLPQz8pL (dummy, use actual)
+-- ============================================
+INSERT INTO user (name, email, password, phone, address, role_id, is_locked, created_at) VALUES
+('Admin TechShop', 'admin@techshop.vn', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '0901234567', '123 Nguyễn Huệ, Q.1, TP.HCM', 2, FALSE, '2023-01-01'),
+('Nguyễn Văn A', 'nguyenvana@gmail.com', '$2a$10$EblZqNptH1Y0.SFjXxKbzeZKPQz8pLPQj8xKPQz8pLPQz8pLPQz8pL', '0912345678', '456 Lê Lợi, Q.3, TP.HCM', 1, FALSE, '2024-01-15'),
+('Trần Thị B', 'tranthib@gmail.com', '$2a$10$EblZqNptH1Y0.SFjXxKbzeZKPQz8pLPQj8xKPQz8pLPQz8pLPQz8pL', '0923456789', '789 Trần Hưng Đạo, Q.5, TP.HCM', 1, FALSE, '2024-02-01');
